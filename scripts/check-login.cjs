@@ -1,0 +1,71 @@
+const { chromium } = require("playwright-core");
+const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
+
+(async () => {
+  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  try {
+    const p = await browser.newPage();
+    p.setDefaultTimeout(12000);
+    const base = "http://127.0.0.1:4217/";
+    const click = (name) =>
+      p.getByRole("button", { name, exact: true }).click();
+    p.on("response", (r) => {
+      if (!r.ok() && r.status() >= 400)
+        console.log(r.status(), new URL(r.url()).pathname);
+    });
+    await p.goto(base);
+    assert.equal((await p.request.get(base + "api/customers")).status(), 401);
+    for (const role of ["Admin", "Mechanic"]) {
+      const username = role.toLowerCase();
+      await click(role);
+      await p.locator("#password").waitFor();
+      const login = new URL(p.url());
+      assert.equal(login.origin, "http://localhost:8180");
+      assert.equal(login.searchParams.get("code_challenge_method"), "S256");
+      assert.equal(login.searchParams.get("response_type"), "code");
+      await p.locator("#username").fill(username);
+      await p.locator("#password").fill(username + "123");
+      const dashboard = p.waitForResponse(
+        (r) => r.url() === base + "api/dashboard",
+      );
+      await p.locator("#kc-login").click();
+      const response = await dashboard;
+      assert.equal(response.status(), 200);
+      const bearer = await response.request().headerValue("authorization");
+      assert.ok(bearer?.startsWith("Bearer "));
+      const headers = { Authorization: bearer };
+      await p.locator(".metric.dark").waitFor();
+      await Promise.all([
+        p.waitForResponse((r) => r.url().includes("/api/customers") && r.ok()),
+        click("Customers"),
+      ]);
+      if (role === "Admin") {
+        execFileSync(
+          "pwsh",
+          ["-NoProfile", "-File", __dirname + "/check-customers.ps1"],
+          {
+            stdio: "inherit",
+            env: { ...process.env, WORKSHOP_AUTHORIZATION: bearer },
+          },
+        );
+      } else {
+        for (const path of ["customers", "vehicles"]) {
+          const result = await p.request.post(base + "api/" + path, {
+            headers,
+            data: {},
+          });
+          assert.equal(result.status(), 403);
+        }
+      }
+      await click("Sign out");
+      await p.getByText("Sign in with Keycloak").waitFor();
+      console.log(role, "OK");
+    }
+  } finally {
+    await browser.close();
+  }
+})().catch((err) => {
+  console.error(err.message.split("Call log:")[0]);
+  process.exitCode = 1;
+});

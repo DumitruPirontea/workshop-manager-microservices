@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $api = 'http://127.0.0.1:4217/api'
-$login = Invoke-RestMethod "$api/auth/login" -Method Post -ContentType 'application/json' -Body '{"username":"admin","password":"admin123"}'
-$headers = @{ Authorization = "Bearer $($login.accessToken)" }
+if (!$env:WORKSHOP_AUTHORIZATION) { throw 'Run the browser check to sign in with Keycloak first.' }
+$headers = @{ Authorization = $env:WORKSHOP_AUTHORIZATION }
 $before = (Invoke-RestMethod "$api/dashboard" -Headers $headers).customers
 $customer = Invoke-RestMethod "$api/customers" -Method Post -Headers $headers -ContentType 'application/json' -Body '{"firstName":"Integration","lastName":"Check"}'
 $id = $customer.id

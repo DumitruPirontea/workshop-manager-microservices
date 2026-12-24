@@ -10,7 +10,7 @@ Place the [frontend](https://github.com/DumitruPirontea/workshop-manager-fronten
 docker compose up --build --wait
 ```
 
-Open [the distributed demo](http://127.0.0.1:4217) and select Admin or Mechanic. Demo credentials are public. Keep this stack local. Run `docker compose down` from this repository to stop it without deleting the data.
+Open [the distributed demo](http://127.0.0.1:4217) and select Admin or Mechanic. Enter `admin` / `admin123` or `mechanic` / `mechanic123` on the Keycloak page. Demo credentials are public. Keep this stack local. Run `docker compose down` from this repository to stop it without deleting the data.
 
 | Component | Address | Responsibility |
 | --- | --- | --- |
@@ -18,14 +18,21 @@ Open [the distributed demo](http://127.0.0.1:4217) and select Admin or Mechanic.
 | Spring Cloud Gateway | localhost:8081 | Route customer requests to customer-service and remaining API calls to legacy |
 | customer-service | internal port 8082 | Customer CRUD, search, validation and authorization |
 | customer-db | localhost:15432 | PostgreSQL 18, database and user `customers`, local password `customers_demo` |
-| legacy | internal port 8080 | Login, vehicles, orders, stock and dashboard |
+| Keycloak | localhost:8180 | Login, logout, roles and token issuance |
+| legacy | internal port 8080 | Vehicles, orders, stock and dashboard |
 | legacy-db | internal port 5432 | Separate PostgreSQL volume for legacy data |
+
+## Identity
+
+Compose mounts `keycloak/auth.json` into the Angular image. The browser uses Keycloak's authorization code flow with PKCE (S256). The public client has no secret and password grants are disabled. The gateway, customer service and isolated legacy API each verify JWTs using the workshop realm's signing keys, issuer, workshop-api audience and workshop_roles claim. Customer requests no longer require a separate identity lookup. The standalone monolith keeps its own sign-in flow.
+
+Keycloak runs in development mode with a disposable database. Realm settings and demo users come from `keycloak/workshop-realm.json`. Changes inside the running identity server disappear on container recreation. Sign in again after recreating it. Business data uses separate persistent volumes.
 
 ## Where the boundary is today
 
 The customer service owns its schema through Flyway. Hibernate only validates it. The two initial demo owners match the vehicle owners seeded by the isolated legacy instance. Keep the two volumes together when backing up or restoring the demo. This is a fresh demo, not an importer for an existing database.
 
-The service verifies bearer tokens with the issuer through `GET /api/auth/me`. Both roles can read customer records. Only admins can change them.
+Both roles can read customer records. Only admins can change them.
 
 The legacy vehicle foreign key still requires an owner ID. On creation, the service reserves one through the legacy API using a generic placeholder. New contact details and edits stay in customer-db. The placeholder also keeps the dashboard count current. A failed local insert triggers a best-effort release of the reserved ID. When deleting a customer, the service flushes its local change and requests removal of the reference. An existing vehicle causes a 409 and rolls back the local delete.
 
@@ -33,11 +40,15 @@ These are two local transactions. A lost response or process failure between com
 
 ## Verify
 
-Use JDK 25 and Docker. Open the root pom.xml in IntelliJ. Maven tests use HTTP stubs and a disposable PostgreSQL container. The PowerShell check requires the running distributed demo and creates and removes its own customer and vehicle. Run it without concurrent edits to customer counts.
+Use JDK 25 and Docker. Open the root pom.xml in IntelliJ. Maven tests use HTTP stubs and a disposable PostgreSQL container.
 
 ```powershell
 .\mvnw.cmd verify
-.\scripts\check-customers.ps1
 ```
 
-For Angular development, set `$env:API_TARGET = "http://127.0.0.1:8081"` and run `npm start -- --port 4218` from the frontend repository after npm ci.
+With Node, Chrome and PowerShell 7 installed, run the browser check against the running demo. It signs in and out with both roles, checks access restrictions and creates and removes a customer and vehicle. Avoid concurrent changes to customer counts.
+
+```powershell
+npm ci --prefix scripts
+node scripts/check-login.cjs
+```
