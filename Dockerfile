@@ -1,0 +1,16 @@
+FROM eclipse-temurin:25-jdk AS build
+WORKDIR /workspace
+COPY .mvn .mvn
+COPY mvnw pom.xml ./
+COPY customer-service/pom.xml customer-service/
+COPY api-gateway/pom.xml api-gateway/
+COPY customer-service/src/main customer-service/src/main
+COPY api-gateway/src/main api-gateway/src/main
+RUN --mount=type=cache,target=/root/.m2 chmod +x mvnw && ./mvnw -B -ntp -DskipTests package
+
+FROM eclipse-temurin:25-jre
+ARG MODULE
+WORKDIR /app
+COPY --from=build /workspace/${MODULE}/target/*.jar app.jar
+USER 10001:10001
+ENTRYPOINT ["java", "-jar", "app.jar"]

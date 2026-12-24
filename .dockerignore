@@ -1,0 +1,8 @@
+*
+!.mvn/
+!mvnw
+!pom.xml
+!customer-service/pom.xml
+!customer-service/src/main/
+!api-gateway/pom.xml
+!api-gateway/src/main/

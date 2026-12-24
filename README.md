@@ -1,35 +1,43 @@
 # Workshop Manager - incremental migration
 
-Spring Cloud Gateway MVC listens on port 8081. Angular keeps the same API as the [monolith](https://github.com/DumitruPirontea/workshop-manager-monolith).
+Run the same Angular client against a gateway, a customer service and an isolated copy of the remaining monolith. This demo uses its own data. It can run alongside the original application on port 4200.
 
-| Route | Destination |
-| --- | --- |
-| `/api/customers` and customer details | customer-service on 8082 |
-| Other `/api/**` requests | monolith on 8080 |
+## Start the demo
 
-The customer service checks each bearer token through the monolith's `GET /api/auth/me` endpoint. Admins can manage customers and mechanics can read them. The service runs separately but still shares the customers table so vehicle foreign keys and dashboard counts remain consistent. The monolith owns Flyway migrations. The customer service validates the schema on startup.
+Place the [frontend](https://github.com/DumitruPirontea/workshop-manager-frontend), [monolith](https://github.com/DumitruPirontea/workshop-manager-monolith) and this repository in the same directory using the default repository names. Start Docker and run this command from workshop-manager-microservices.
 
-## Run locally
-
-Use JDK 25 and Docker. Run `.\mvnw.cmd verify` to test with a temporary PostgreSQL 18 container and HTTP stubs. The tests do not require the live monolith.
-
-Start the monolith and its database first. Open the root pom.xml in IntelliJ and run CustomerApplication and GatewayApplication, or run these commands in separate PowerShell terminals from this directory.
-
-```powershell
-.\mvnw.cmd -pl customer-service spring-boot:run
+```sh
+docker compose up --build --wait
 ```
 
+Open [the distributed demo](http://127.0.0.1:4217) and select Admin or Mechanic. Demo credentials are public. Keep this stack local. Run `docker compose down` from this repository to stop it without deleting the data.
+
+| Component | Address | Responsibility |
+| --- | --- | --- |
+| Angular and Nginx | localhost:4217 | Serve the original frontend and proxy API calls |
+| Spring Cloud Gateway | localhost:8081 | Route customer requests to customer-service and remaining API calls to legacy |
+| customer-service | internal port 8082 | Customer CRUD, search, validation and authorization |
+| customer-db | localhost:15432 | PostgreSQL 18, database and user `customers`, local password `customers_demo` |
+| legacy | internal port 8080 | Login, vehicles, orders, stock and dashboard |
+| legacy-db | internal port 5432 | Separate PostgreSQL volume for legacy data |
+
+## Where the boundary is today
+
+The customer service owns its schema through Flyway. Hibernate only validates it. The two initial demo owners match the vehicle owners seeded by the isolated legacy instance. Keep the two volumes together when backing up or restoring the demo. This is a fresh demo, not an importer for an existing database.
+
+The service verifies bearer tokens with the issuer through `GET /api/auth/me`. Both roles can read customer records. Only admins can change them.
+
+The legacy vehicle foreign key still requires an owner ID. On creation, the service reserves one through the legacy API using a generic placeholder. New contact details and edits stay in customer-db. The placeholder also keeps the dashboard count current. A failed local insert triggers a best-effort release of the reserved ID. When deleting a customer, the service flushes its local change and requests removal of the reference. An existing vehicle causes a 409 and rolls back the local delete.
+
+These are two local transactions. A lost response or process failure between commits can leave an unmatched reference. The adapter is temporary until vehicle ownership and dashboard counts move out of the legacy application. Do not mix this stack with the original database or write directly to the legacy customer endpoint.
+
+## Verify
+
+Use JDK 25 and Docker. Open the root pom.xml in IntelliJ. Maven tests use HTTP stubs and a disposable PostgreSQL container. The PowerShell check requires the running distributed demo and creates and removes its own customer and vehicle. Run it without concurrent edits to customer counts.
+
 ```powershell
-.\mvnw.cmd -pl api-gateway spring-boot:run
+.\mvnw.cmd verify
+.\scripts\check-customers.ps1
 ```
 
-Check [customer health](http://127.0.0.1:8082/actuator/health) and [gateway health](http://127.0.0.1:8081/actuator/health). For custom ports set MONOLITH_URL on both applications and CUSTOMER_SERVICE_URL on the gateway. The customer service reads DB_PORT, DB_NAME, DB_USER and DB_PASSWORD from its environment and defaults to the local demo settings.
-
-To try the [Angular client](https://github.com/DumitruPirontea/workshop-manager-frontend) alongside the Docker demo, run these commands from the frontend folder after npm ci.
-
-```powershell
-$env:API_TARGET = "http://127.0.0.1:8081"
-npm start -- --port 4217
-```
-
-Open [the client](http://localhost:4217), sign in and open Customers. Both clients use the same live data. The original Docker demo on port 4200 still connects directly to the monolith.
+For Angular development, set `$env:API_TARGET = "http://127.0.0.1:8081"` and run `npm start -- --port 4218` from the frontend repository after npm ci.

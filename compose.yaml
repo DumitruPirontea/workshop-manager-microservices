@@ -1,0 +1,88 @@
+name: workshop-distributed
+
+x-database: &database
+  image: postgres:18
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+    interval: 3s
+    timeout: 3s
+    retries: 30
+
+services:
+  legacy-db:
+    <<: *database
+    environment:
+      POSTGRES_DB: workshop_db
+      POSTGRES_USER: workshop
+      POSTGRES_PASSWORD: workshop_pass
+    volumes:
+      - legacy-data:/var/lib/postgresql
+
+  customer-db:
+    <<: *database
+    environment:
+      POSTGRES_DB: customers
+      POSTGRES_USER: customers
+      POSTGRES_PASSWORD: customers_demo
+    volumes:
+      - customer-data:/var/lib/postgresql
+    ports:
+      - "127.0.0.1:15432:5432"
+
+  legacy:
+    build: ../workshop-manager-monolith
+    depends_on:
+      legacy-db:
+        condition: service_healthy
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      SPRING_PROFILES_ACTIVE: demo
+      SPRING_DATASOURCE_URL: jdbc:postgresql://legacy-db:5432/workshop_db
+      DB_USER: workshop
+      DB_PASSWORD: workshop_pass
+
+  customer-service:
+    build:
+      context: .
+      args:
+        MODULE: customer-service
+    depends_on:
+      customer-db:
+        condition: service_healthy
+      legacy:
+        condition: service_started
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      SPRING_PROFILES_ACTIVE: demo
+      MONOLITH_URL: http://legacy:8080
+      SPRING_DATASOURCE_URL: jdbc:postgresql://customer-db:5432/customers
+
+  api-gateway:
+    build:
+      context: .
+      args:
+        MODULE: api-gateway
+    depends_on: [customer-service, legacy]
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      CUSTOMER_SERVICE_URL: http://customer-service:8082
+      MONOLITH_URL: http://legacy:8080
+    ports:
+      - "127.0.0.1:8081:8081"
+
+  frontend:
+    build: ../workshop-manager-frontend
+    depends_on: [api-gateway]
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "127.0.0.1:4217:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/login >/dev/null && wget -qO- http://api-gateway:8081/actuator/health >/dev/null && wget -qO- http://customer-service:8082/actuator/health >/dev/null && wget -qO- http://legacy:8080/actuator/health >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  customer-data:
+  legacy-data:
