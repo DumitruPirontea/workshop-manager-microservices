@@ -4,57 +4,62 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Locale;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.oauth2.jwt.BadJwtException;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+@SpringBootTest(properties = "spring.security.oauth2.resourceserver.jwt.authorities-claim-name=workshop_roles")
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class CustomerApiTest {
+    @MockitoBean
+    private JwtDecoder decoder;
+
+    @BeforeEach
+    void tokens() {
+        for (String token : List.of("admin", "mechanic")) {
+            Mockito.when(decoder.decode(token)).thenReturn(
+                    Jwt.withTokenValue(token)
+                            .header("alg", "RS256").subject(token)
+                            .claim("workshop_roles", List.of(token.toUpperCase(Locale.ROOT)))
+                            .build());
+        }
+        Mockito.when(decoder.decode("invalid"))
+                .thenThrow(new BadJwtException("invalid"));
+    }
+
     private static final String URL = "/api/customers";
     private static final String BODY = """
             {"firstName":"Alex","lastName":"Rivera","email":"a@example.org"}
             """;
-    private static HttpServer issuer;
+    private static HttpServer legacy;
 
     @Autowired
     MockMvc mvc;
 
     @DynamicPropertySource
-    static void identity(DynamicPropertyRegistry registry) throws IOException {
-        issuer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        issuer.createContext("/api/auth/me", exchange -> {
-            try (exchange) {
-                String role = switch (exchange.getRequestHeaders().getFirst("Authorization")) {
-                    case "Bearer admin" -> "ADMIN";
-                    case "Bearer mechanic" -> "MECHANIC";
-                    default -> null;
-                };
-                if (role == null) {
-                    exchange.sendResponseHeaders(401, -1);
-                    return;
-                }
-                byte[] json = """
-                        {"username":"demo","role":"%s"}
-                        """.formatted(role).getBytes(StandardCharsets.UTF_8);
-                exchange.getResponseHeaders().set("Content-Type", "application/json");
-                exchange.sendResponseHeaders(200, json.length);
-                exchange.getResponseBody().write(json);
-            }
-        });
-        issuer.start();
-        issuer.createContext("/api/customers", exchange -> {
+    static void registryStub(DynamicPropertyRegistry registry) throws IOException {
+        legacy = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        legacy.start();
+        legacy.createContext("/api/customers", exchange -> {
             try (exchange) {
                 if (!"Bearer admin".equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
                     exchange.sendResponseHeaders(403, -1);
@@ -78,12 +83,12 @@ class CustomerApiTest {
                 }
             }
         });
-        registry.add("monolith.base-url", () -> "http://127.0.0.1:" + issuer.getAddress().getPort());
+        registry.add("monolith.base-url", () -> "http://127.0.0.1:" + legacy.getAddress().getPort());
     }
 
     @AfterAll
     static void stop() {
-        if (issuer != null) issuer.stop(0);
+        if (legacy != null) legacy.stop(0);
     }
 
     @Test

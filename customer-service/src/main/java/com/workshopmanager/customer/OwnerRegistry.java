@@ -4,7 +4,7 @@ import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.oauth2.server.resource.authentication.BearerTokenAuthentication;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -62,7 +62,7 @@ class OwnerRegistry {
     }
 
     private String bearer() {
-        var auth = (BearerTokenAuthentication) SecurityContextHolder.getContext().getAuthentication();
+        var auth = (JwtAuthenticationToken) SecurityContextHolder.getContext().getAuthentication();
         return auth.getToken().getTokenValue();
     }
 

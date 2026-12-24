@@ -1,0 +1,103 @@
+{
+  "realm": "workshop",
+  "displayName": "Workshop Manager",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "roles": {
+    "realm": [
+      {
+        "name": "ADMIN"
+      },
+      {
+        "name": "MECHANIC"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "workshop-ui",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:4217/",
+        "http://127.0.0.1:4217/"
+      ],
+      "webOrigins": [
+        "http://localhost:4217",
+        "http://127.0.0.1:4217"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:4217/login##http://127.0.0.1:4217/login"
+      },
+      "protocolMappers": [
+        {
+          "name": "workshop-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "workshop-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "workshop-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "workshop_roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "admin",
+      "enabled": true,
+      "firstName": "admin",
+      "lastName": "Demo",
+      "email": "admin@example.org",
+      "emailVerified": true,
+      "realmRoles": [
+        "ADMIN"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin123",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "mechanic",
+      "enabled": true,
+      "firstName": "mechanic",
+      "lastName": "Demo",
+      "email": "mechanic@example.org",
+      "emailVerified": true,
+      "realmRoles": [
+        "MECHANIC"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "mechanic123",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

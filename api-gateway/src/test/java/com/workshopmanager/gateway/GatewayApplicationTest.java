@@ -8,17 +8,47 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Locale;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.security.oauth2.jwt.BadJwtException;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(properties = "spring.security.oauth2.resourceserver.jwt.authorities-claim-name=workshop_roles", webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class GatewayApplicationTest {
+    @MockitoBean
+    private JwtDecoder decoder;
+
+    @BeforeEach
+    void tokens() {
+        for (String token : List.of("admin", "mechanic")) {
+            Mockito.when(decoder.decode(token)).thenReturn(
+                    Jwt.withTokenValue(token)
+                            .header("alg", "RS256").subject(token)
+                            .claim("workshop_roles", List.of(token.toUpperCase(Locale.ROOT)))
+                            .build());
+        }
+        Mockito.when(decoder.decode("invalid"))
+                .thenThrow(new BadJwtException("invalid"));
+    }
+
+    @Test
+    void rejectsMissingToken() throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/customers")).build();
+        assertThat(client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(401);
+    }
+
     private static HttpServer upstream, customers;
     private final HttpClient client = HttpClient.newHttpClient();
 
@@ -57,7 +87,7 @@ class GatewayApplicationTest {
 
     private HttpResponse<String> get(String path) throws Exception {
         var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
-                .header("Authorization", "Bearer demo").build();
+                .header("Authorization", "Bearer admin").build();
         return client.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
@@ -65,7 +95,7 @@ class GatewayApplicationTest {
     void forwardsPathQueryAndTokenAndPreservesUpstreamStatus() throws Exception {
         var response = get("/api/vehicles?page=2");
         assertThat(response.statusCode()).isEqualTo(401);
-        assertThat(response.body()).isEqualTo("GET /api/vehicles?page=2 Bearer demo");
+        assertThat(response.body()).isEqualTo("GET /api/vehicles?page=2 Bearer admin");
     }
 
     @Test
@@ -76,6 +106,6 @@ class GatewayApplicationTest {
 
     @Test
     void doesNotProxyOtherPaths() throws Exception {
-        assertThat(get("/internal").statusCode()).isEqualTo(404);
+        assertThat(get("/internal").statusCode()).isEqualTo(403);
     }
 }
