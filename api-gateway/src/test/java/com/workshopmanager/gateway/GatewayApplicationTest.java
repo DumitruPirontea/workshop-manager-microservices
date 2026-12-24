@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class GatewayApplicationTest {
-    private static HttpServer upstream;
+    private static HttpServer upstream, customers;
     private final HttpClient client = HttpClient.newHttpClient();
 
     @LocalServerPort
@@ -27,6 +27,14 @@ class GatewayApplicationTest {
 
     @DynamicPropertySource
     static void configure(DynamicPropertyRegistry registry) throws IOException {
+        customers = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        customers.createContext("/", exchange -> {
+            try (exchange) {
+                exchange.sendResponseHeaders(204, -1);
+            }
+        });
+        customers.start();
+        registry.add("CUSTOMER_SERVICE_URL", () -> "http://127.0.0.1:" + customers.getAddress().getPort());
         upstream = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         upstream.createContext("/", exchange -> {
             try (exchange) {
@@ -43,6 +51,7 @@ class GatewayApplicationTest {
 
     @AfterAll
     static void stop() {
+        if (customers != null) customers.stop(0);
         if (upstream != null) upstream.stop(0);
     }
 
@@ -54,9 +63,15 @@ class GatewayApplicationTest {
 
     @Test
     void forwardsPathQueryAndTokenAndPreservesUpstreamStatus() throws Exception {
-        var response = get("/api/customers?page=2");
+        var response = get("/api/vehicles?page=2");
         assertThat(response.statusCode()).isEqualTo(401);
-        assertThat(response.body()).isEqualTo("GET /api/customers?page=2 Bearer demo");
+        assertThat(response.body()).isEqualTo("GET /api/vehicles?page=2 Bearer demo");
+    }
+
+    @Test
+    void routesCustomerCollectionAndDetailsBeforeTheFallback() throws Exception {
+        assertThat(get("/api/customers?page=0").statusCode()).isEqualTo(204);
+        assertThat(get("/api/customers/42").statusCode()).isEqualTo(204);
     }
 
     @Test

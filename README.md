@@ -1,17 +1,29 @@
 # Workshop Manager - incremental migration
 
-The Spring Cloud Gateway MVC application forwards /api/** to the [monolith](https://github.com/DumitruPirontea/workshop-manager-monolith). The monolith still owns authentication, business rules and storage. The gateway has no database. As each service moves out, its routes can move with it while Angular keeps the same API.
+Spring Cloud Gateway MVC listens on port 8081. Angular keeps the same API as the [monolith](https://github.com/DumitruPirontea/workshop-manager-monolith).
+
+| Route | Destination |
+| --- | --- |
+| `/api/customers` and customer details | customer-service on 8082 |
+| Other `/api/**` requests | monolith on 8080 |
+
+The customer service checks each bearer token through the monolith's `GET /api/auth/me` endpoint. Admins can manage customers and mechanics can read them. The service runs separately but still shares the customers table so vehicle foreign keys and dashboard counts remain consistent. The monolith owns Flyway migrations. The customer service validates the schema on startup.
 
 ## Run locally
 
-Start the monolith on port 8080. Open the root pom.xml in IntelliJ with JDK 25 and run GatewayApplication, or use PowerShell from this directory.
+Use JDK 25 and Docker. Run `.\mvnw.cmd verify` to test with a temporary PostgreSQL 18 container and HTTP stubs. The tests do not require the live monolith.
+
+Start the monolith and its database first. Open the root pom.xml in IntelliJ and run CustomerApplication and GatewayApplication, or run these commands in separate PowerShell terminals from this directory.
 
 ```powershell
-.\mvnw.cmd verify
+.\mvnw.cmd -pl customer-service spring-boot:run
+```
+
+```powershell
 .\mvnw.cmd -pl api-gateway spring-boot:run
 ```
 
-The tests use a temporary HTTP server and run independently of the monolith. Check [gateway health](http://127.0.0.1:8081/actuator/health) after startup. Set MONOLITH_URL before starting the gateway to change the upstream address.
+Check [customer health](http://127.0.0.1:8082/actuator/health) and [gateway health](http://127.0.0.1:8081/actuator/health). For custom ports set MONOLITH_URL on both applications and CUSTOMER_SERVICE_URL on the gateway. The customer service reads DB_PORT, DB_NAME, DB_USER and DB_PASSWORD from its environment and defaults to the local demo settings.
 
 To try the [Angular client](https://github.com/DumitruPirontea/workshop-manager-frontend) alongside the Docker demo, run these commands from the frontend folder after npm ci.
 
