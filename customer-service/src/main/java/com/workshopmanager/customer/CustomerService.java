@@ -1,5 +1,6 @@
 package com.workshopmanager.customer;
 
+import jakarta.persistence.EntityManager;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -18,6 +19,8 @@ class CustomerService {
             "firstName", "lastName", "email", "phone");
 
     private final CustomerRepository customers;
+    private final OwnerRegistry owners;
+    private final EntityManager entityManager;
 
     Page<CustomerResponse> list(String search, Pageable pageable) {
         if (pageable.getSort().stream().anyMatch(order -> !SORT_FIELDS.contains(order.getProperty()))) {
@@ -32,9 +35,12 @@ class CustomerService {
 
     @Transactional
     CustomerResponse create(CustomerRequest request) {
-        var customer = new Customer(request.firstName(), request.lastName(),
+        var customer = new Customer(owners.reserve(), request.firstName(), request.lastName(),
                 request.email(), request.phone());
-        return CustomerResponse.from(customers.saveAndFlush(customer));
+        // Assigned IDs must be inserted, never merged over an existing customer.
+        entityManager.persist(customer);
+        entityManager.flush();
+        return CustomerResponse.from(customer);
     }
 
     @Transactional
@@ -49,9 +55,9 @@ class CustomerService {
     @Transactional
     void delete(Long id) {
         var customer = find(id);
-        // The vehicle foreign key protects concurrent assignments and maps conflicts to 409.
         customers.delete(customer);
         customers.flush();
+        owners.release(id);
     }
 
     private Customer find(Long id) {

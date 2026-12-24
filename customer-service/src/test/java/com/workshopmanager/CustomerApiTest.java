@@ -12,6 +12,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -53,7 +54,31 @@ class CustomerApiTest {
             }
         });
         issuer.start();
-        registry.add("auth.base-url", () -> "http://127.0.0.1:" + issuer.getAddress().getPort());
+        issuer.createContext("/api/customers", exchange -> {
+            try (exchange) {
+                if (!"Bearer admin".equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
+                    exchange.sendResponseHeaders(403, -1);
+                } else if (exchange.getRequestMethod().equals("POST")) {
+                    String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                    if (body.contains("Rivera") || body.contains("example.org")) {
+                        exchange.sendResponseHeaders(400, -1);
+                        return;
+                    }
+                    byte[] json = "{\"id\":12}".getBytes(StandardCharsets.UTF_8);
+                    exchange.getResponseHeaders().set("Content-Type", "application/json");
+                    exchange.sendResponseHeaders(201, json.length);
+                    exchange.getResponseBody().write(json);
+                } else {
+                    int status = switch (exchange.getRequestURI().getPath()) {
+                        case "/api/customers/100" -> 409;
+                        case "/api/customers/101" -> 503;
+                        default -> 204;
+                    };
+                    exchange.sendResponseHeaders(status, -1);
+                }
+            }
+        });
+        registry.add("monolith.base-url", () -> "http://127.0.0.1:" + issuer.getAddress().getPort());
     }
 
     @AfterAll
@@ -86,11 +111,16 @@ class CustomerApiTest {
     }
 
     @Test
+    @Sql("/customers.sql")
     void rejectsInvalidInputAndDeletionOfVehicleOwners() throws Exception {
         mvc.perform(post(URL).header("Authorization", "Bearer admin").contentType("application/json").content("{}"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields").isArray());
         mvc.perform(get(URL).param("sort", "unknown").header("Authorization", "Bearer admin"))
                 .andExpect(status().isBadRequest());
         mvc.perform(delete(URL + "/100").header("Authorization", "Bearer admin")).andExpect(status().isConflict());
+        mvc.perform(get(URL + "/100").header("Authorization", "Bearer admin")).andExpect(status().isOk());
+        mvc.perform(delete(URL + "/101").header("Authorization", "Bearer admin"))
+                .andExpect(status().isServiceUnavailable());
+        mvc.perform(get(URL + "/101").header("Authorization", "Bearer admin")).andExpect(status().isOk());
     }
 }

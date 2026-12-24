@@ -27,11 +27,15 @@ class SecurityConfig {
 
     // Only the issuer has the signing key. Never accept role headers from the gateway.
     @Bean
-    OpaqueTokenIntrospector introspector(@Value("${auth.base-url}") String baseUrl) {
+    RestClient monolith(@Value("${monolith.base-url}") String baseUrl) {
         var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
         var factory = new JdkClientHttpRequestFactory(client);
         factory.setReadTimeout(Duration.ofSeconds(3));
-        var auth = RestClient.builder().baseUrl(baseUrl).requestFactory(factory).build();
+        return RestClient.builder().baseUrl(baseUrl).requestFactory(factory).build();
+    }
+
+    @Bean
+    OpaqueTokenIntrospector introspector(RestClient auth) {
         return token -> {
             try {
                 var user = auth.get().uri("/api/auth/me")
