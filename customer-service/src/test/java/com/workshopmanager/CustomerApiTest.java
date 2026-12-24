@@ -1,0 +1,96 @@
+package com.workshopmanager;
+
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+class CustomerApiTest {
+    private static final String URL = "/api/customers";
+    private static final String BODY = """
+            {"firstName":"Alex","lastName":"Rivera","email":"a@example.org"}
+            """;
+    private static HttpServer issuer;
+
+    @Autowired
+    MockMvc mvc;
+
+    @DynamicPropertySource
+    static void identity(DynamicPropertyRegistry registry) throws IOException {
+        issuer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        issuer.createContext("/api/auth/me", exchange -> {
+            try (exchange) {
+                String role = switch (exchange.getRequestHeaders().getFirst("Authorization")) {
+                    case "Bearer admin" -> "ADMIN";
+                    case "Bearer mechanic" -> "MECHANIC";
+                    default -> null;
+                };
+                if (role == null) {
+                    exchange.sendResponseHeaders(401, -1);
+                    return;
+                }
+                byte[] json = """
+                        {"username":"demo","role":"%s"}
+                        """.formatted(role).getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().set("Content-Type", "application/json");
+                exchange.sendResponseHeaders(200, json.length);
+                exchange.getResponseBody().write(json);
+            }
+        });
+        issuer.start();
+        registry.add("auth.base-url", () -> "http://127.0.0.1:" + issuer.getAddress().getPort());
+    }
+
+    @AfterAll
+    static void stop() {
+        if (issuer != null) issuer.stop(0);
+    }
+
+    @Test
+    void requiresValidIdentityAndRestrictsWrites() throws Exception {
+        mvc.perform(get(URL)).andExpect(status().isUnauthorized());
+        mvc.perform(get(URL).header("Authorization", "Bearer invalid")).andExpect(status().isUnauthorized());
+        mvc.perform(post(URL).header("Authorization", "Bearer mechanic").header("X-Role", "ADMIN")
+                .contentType("application/json").content(BODY)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void preservesCrudSearchAndPaginationContract() throws Exception {
+        String location = mvc.perform(post(URL).header("Authorization", "Bearer admin")
+                        .contentType("application/json").content(BODY))
+                .andExpect(status().isCreated()).andReturn().getResponse().getHeader("Location");
+        mvc.perform(get(URL).param("search", "rivera").param("sort", "firstName,asc")
+                        .header("Authorization", "Bearer mechanic"))
+                .andExpect(jsonPath("$.content[0].firstName").value("Alex"))
+                .andExpect(jsonPath("$.page.totalElements").value(1));
+        mvc.perform(put(location).header("Authorization", "Bearer admin")
+                        .contentType("application/json").content(BODY.replace("Alex", "Sam")))
+                .andExpect(jsonPath("$.firstName").value("Sam"));
+        mvc.perform(delete(location).header("Authorization", "Bearer admin")).andExpect(status().isNoContent());
+        mvc.perform(get(location).header("Authorization", "Bearer admin")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void rejectsInvalidInputAndDeletionOfVehicleOwners() throws Exception {
+        mvc.perform(post(URL).header("Authorization", "Bearer admin").contentType("application/json").content("{}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields").isArray());
+        mvc.perform(get(URL).param("sort", "unknown").header("Authorization", "Bearer admin"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(delete(URL + "/100").header("Authorization", "Bearer admin")).andExpect(status().isConflict());
+    }
+}
