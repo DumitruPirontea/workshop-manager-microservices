@@ -18,6 +18,10 @@ spring:
               uri: ${INVENTORY_SERVICE_URL:http://127.0.0.1:8083}
               predicates:
                 - Path=/api/parts,/api/parts/**
+            - id: orders
+              uri: ${ORDER_SERVICE_URL:http://127.0.0.1:8084}
+              predicates:
+                - Path=/api/work-orders,/api/work-orders/**
             - id: monolith
               uri: ${MONOLITH_URL:http://127.0.0.1:8080}
               predicates:

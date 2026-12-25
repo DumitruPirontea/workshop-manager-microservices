@@ -87,13 +87,14 @@ services:
       PGDATABASE: workshop_db
     volumes:
       - ./inventory-service/db/access.sql:/access.sql:ro
+      - ./work-order-service/db/access.sql:/orders.sql:ro
     # Wait for the legacy migration using a fresh connection on each attempt.
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
         for attempt in $$(seq 1 90); do
           if psql -c 'SELECT id FROM public.parts LIMIT 0' >/dev/null 2>&1; then
-            exec psql -v ON_ERROR_STOP=1 -f /access.sql
+            exec psql -v ON_ERROR_STOP=1 -f /access.sql -f /orders.sql
           fi
           sleep 1
         done
@@ -115,15 +116,31 @@ services:
       SPRING_DATASOURCE_USERNAME: inventory
       SPRING_DATASOURCE_PASSWORD: inventory_demo
 
+  work-order-service:
+    build:
+      context: .
+      args:
+        MODULE: work-order-service
+    depends_on:
+      inventory-access:
+        condition: service_completed_successfully
+    environment:
+      <<: *jwt
+      SERVER_ADDRESS: 0.0.0.0
+      SPRING_DATASOURCE_URL: jdbc:postgresql://legacy-db:5432/workshop_db
+      SPRING_DATASOURCE_USERNAME: repairs
+      SPRING_DATASOURCE_PASSWORD: repairs_demo
+
   api-gateway:
     build:
       context: .
       args:
         MODULE: api-gateway
-    depends_on: [customer-service, inventory-service, legacy]
+    depends_on: [customer-service, inventory-service, work-order-service, legacy]
     environment:
       <<: *jwt
       SERVER_ADDRESS: 0.0.0.0
+      ORDER_SERVICE_URL: http://work-order-service:8084
       INVENTORY_SERVICE_URL: http://inventory-service:8083
       CUSTOMER_SERVICE_URL: http://customer-service:8082
       MONOLITH_URL: http://legacy:8080
@@ -139,7 +156,7 @@ services:
     ports:
       - "127.0.0.1:4217:80"
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://keycloak:8080/realms/workshop/.well-known/openid-configuration >/dev/null && wget -qO- http://127.0.0.1/login >/dev/null && wget -qO- http://api-gateway:8081/actuator/health >/dev/null && wget -qO- http://customer-service:8082/actuator/health >/dev/null && wget -qO- http://inventory-service:8083/actuator/health >/dev/null && wget -qO- http://legacy:8080/actuator/health >/dev/null"]
+      test: ["CMD-SHELL", "wget -qO- http://keycloak:8080/realms/workshop/.well-known/openid-configuration >/dev/null && wget -qO- http://127.0.0.1/login >/dev/null && wget -qO- http://api-gateway:8081/actuator/health >/dev/null && wget -qO- http://customer-service:8082/actuator/health >/dev/null && wget -qO- http://inventory-service:8083/actuator/health >/dev/null && wget -qO- http://work-order-service:8084/actuator/health >/dev/null && wget -qO- http://legacy:8080/actuator/health >/dev/null"]
       interval: 5s
       timeout: 5s
       retries: 30

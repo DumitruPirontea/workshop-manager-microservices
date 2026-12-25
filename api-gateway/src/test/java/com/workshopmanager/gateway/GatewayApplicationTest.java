@@ -49,7 +49,7 @@ class GatewayApplicationTest {
         assertThat(client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(401);
     }
 
-    private static HttpServer upstream, customers, inventory;
+    private static HttpServer upstream, customers, inventory, orders;
     private final HttpClient client = HttpClient.newHttpClient();
 
     @LocalServerPort
@@ -57,6 +57,14 @@ class GatewayApplicationTest {
 
     @DynamicPropertySource
     static void configure(DynamicPropertyRegistry registry) throws IOException {
+        orders = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        orders.createContext("/api/work-orders", exchange -> {
+            try (exchange) {
+                exchange.sendResponseHeaders(200, -1);
+            }
+        });
+        orders.start();
+        registry.add("ORDER_SERVICE_URL", () -> "http://127.0.0.1:" + orders.getAddress().getPort());
         inventory = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         inventory.createContext("/api/parts", exchange -> {
             try (exchange) {
@@ -89,6 +97,7 @@ class GatewayApplicationTest {
 
     @AfterAll
     static void stop() {
+        if (orders != null) orders.stop(0);
         if (inventory != null) inventory.stop(0);
         if (customers != null) customers.stop(0);
         if (upstream != null) upstream.stop(0);
@@ -117,7 +126,9 @@ class GatewayApplicationTest {
     void routesPartsButKeepsOrderLinesOnTheOrderService() throws Exception {
         assertThat(get("/api/parts?lowStock=true").statusCode()).isEqualTo(202);
         assertThat(get("/api/parts/7").statusCode()).isEqualTo(202);
-        assertThat(get("/api/work-orders/1/parts").statusCode()).isEqualTo(401);
+        assertThat(get("/api/work-orders?status=PENDING").statusCode()).isEqualTo(200);
+        assertThat(get("/api/work-orders/1/parts").statusCode()).isEqualTo(200);
+        assertThat(get("/api/work-orders/1/status").statusCode()).isEqualTo(200);
     }
 
     @Test

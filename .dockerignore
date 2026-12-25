@@ -8,3 +8,5 @@
 !api-gateway/src/main/
 !inventory-service/pom.xml
 !inventory-service/src/main/
+!work-order-service/pom.xml
+!work-order-service/src/main/

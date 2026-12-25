@@ -48,6 +48,7 @@ module.exports = async function checkInventory(
 
   // This scenario creates permanent repair history. Only use a disposable demo.
   await send("PATCH", path + "/stock", 200, { quantity: 1 });
+  const before = await send("GET", "dashboard", 200);
   const vehicleId = (await send("GET", "vehicles?size=1", 200)).content[0].id;
   const create = () =>
     send("POST", "work-orders", 201, {
@@ -78,6 +79,9 @@ module.exports = async function checkInventory(
   await send("PATCH", second + "/status", 200, { status: "COMPLETED" });
   await send("PATCH", second + "/status", 409, { status: "COMPLETED" });
   await stock(2, 0);
+  const after = await send("GET", "dashboard", 200);
+  assert.equal(after.completedOrders, before.completedOrders + 1);
+  assert.equal(Math.round((after.revenue - before.revenue) * 100), 2250);
   console.log(
     "Concurrent reservations, cancellation, restock and single consumption OK",
   );

@@ -1,6 +1,6 @@
 # Workshop Manager - incremental migration
 
-Run the same Angular client against a gateway, customer and inventory services and an isolated copy of the remaining monolith. This demo uses its own data. It can run alongside the original application on port 4200.
+Run the same Angular client against a gateway, three services and an isolated copy of the remaining monolith. This demo uses its own data. It can run alongside the original application on port 4200.
 
 ## Start the demo
 
@@ -15,25 +15,26 @@ Open [the distributed demo](http://127.0.0.1:4217) and select Admin or Mechanic.
 | Component | Address | Responsibility |
 | --- | --- | --- |
 | Angular and Nginx | localhost:4217 | Serve the original frontend and proxy API calls |
-| Spring Cloud Gateway | localhost:8081 | Route customers and parts to their services and remaining API calls to legacy |
+| Spring Cloud Gateway | localhost:8081 | Route customers, parts and orders to their services and remaining API calls to legacy |
 | customer-service | internal port 8082 | Customer CRUD, search, validation and authorization |
 | inventory-service | internal port 8083 | Parts catalog, availability, low stock and restocking |
+| work-order-service | internal port 8084 | Repair history, line items, stock reservations and order transitions |
 | customer-db | localhost:15432 | PostgreSQL 18, database and user `customers`, local password `customers_demo` |
 | Keycloak | localhost:8180 | Login, logout, roles and token issuance |
-| legacy | internal port 8080 | Vehicles, orders, stock and dashboard |
-| legacy-db | internal port 5432 | Legacy data and the shared parts table |
+| legacy | internal port 8080 | Vehicles, owner references and dashboard |
+| legacy-db | internal port 5432 | Vehicles, work orders and shared stock |
 
 ## Identity
 
-Compose mounts `keycloak/auth.json` into the Angular image. The browser uses Keycloak's authorization code flow with PKCE (S256). The public client has no secret and password grants are disabled. The gateway, customer service and isolated legacy API each verify JWTs using the workshop realm's signing keys, issuer, workshop-api audience and workshop_roles claim. Customer requests no longer require a separate identity lookup. The standalone monolith keeps its own sign-in flow.
+Compose mounts `keycloak/auth.json` into the Angular image. The browser uses Keycloak's authorization code flow with PKCE (S256). The public client has no secret and password grants are disabled. The gateway, all three services and the isolated legacy API each verify JWTs using the workshop realm's signing keys, issuer, workshop-api audience and workshop_roles claim. Customer requests no longer require a separate identity lookup. The standalone monolith keeps its own sign-in flow.
 
 Keycloak runs in development mode with a disposable database. Realm settings and demo users come from `keycloak/workshop-realm.json`. Changes inside the running identity server disappear on container recreation. Sign in again after recreating it. Business data uses separate persistent volumes.
 
 ## Inventory and work orders
 
-The gateway forwards `/api/parts` and its subpaths to inventory-service. Mechanics can read the catalog. Only admins can edit it or receive stock. The gateway still routes `/api/work-orders/{id}/parts` to the order logic in legacy.
+The gateway forwards `/api/parts` and its subpaths to inventory-service. Mechanics can read the catalog. Only admins can edit it or receive stock. Both roles can use `/api/work-orders` and its subpaths, including `/api/work-orders/{id}/parts`. The gateway sends these requests to work-order-service.
 
-Both services use the same parts table during this step of the migration. Legacy owns its Flyway migration and updates reservations, line items and order status in one transaction. Inventory locks the part row before receiving stock or changing a price. It cannot update the reservation column. On startup, the one-shot inventory-access container grants the inventory database role access to parts and exits successfully.
+Both services use the same parts table during this step of the migration. Legacy runs Flyway migrations. The order service updates reservations, line items and order status in one PostgreSQL transaction. The reservation query checks availability and captures the price in the same statement. Closing a repair locks the order and processes parts by ID. A repeated close returns 409 and leaves stock and revenue unchanged. Inventory locks the part row before receiving stock or changing a price. It cannot update the reservation column. On startup, the one-shot inventory-access container configures separate database roles for inventory and orders, then exits. The repairs role can read vehicle IDs and part prices but cannot change either.
 
 ## Customers and vehicles
 
@@ -60,4 +61,4 @@ npm ci --prefix scripts
 node scripts/check-login.cjs
 ```
 
-The browser check also receives stock and removes its temporary part. To race two orders for one unit, run `node scripts/check-login.cjs --repair-demo` **only on a disposable demo**. This option leaves two orders and their part in the repair history. It verifies cancellation, restocking with an active reservation and rejection of duplicate completion.
+The browser check also receives stock and removes its temporary part. To race two orders for one unit, run `node scripts/check-login.cjs --repair-demo` **only on a disposable demo**. This option leaves two orders and their part in the repair history. It verifies cancellation, restocking with an active reservation and rejection of duplicate completion. It checks that revenue increases exactly once.

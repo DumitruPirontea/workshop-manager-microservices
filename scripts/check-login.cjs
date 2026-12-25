@@ -45,6 +45,10 @@ const { execFileSync } = require("node:child_process");
         p.waitForResponse((r) => r.url().includes("/api/parts") && r.ok()),
         click("Inventory"),
       ]);
+      await Promise.all([
+        p.waitForResponse((r) => r.url().includes("/api/work-orders") && r.ok()),
+        click("Work orders"),
+      ]);
       if (role === "Admin") {
         await checkInventory(
           p.request,
