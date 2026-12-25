@@ -6,3 +6,5 @@
 !customer-service/src/main/
 !api-gateway/pom.xml
 !api-gateway/src/main/
+!inventory-service/pom.xml
+!inventory-service/src/main/

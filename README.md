@@ -1,6 +1,6 @@
 # Workshop Manager - incremental migration
 
-Run the same Angular client against a gateway, a customer service and an isolated copy of the remaining monolith. This demo uses its own data. It can run alongside the original application on port 4200.
+Run the same Angular client against a gateway, customer and inventory services and an isolated copy of the remaining monolith. This demo uses its own data. It can run alongside the original application on port 4200.
 
 ## Start the demo
 
@@ -15,12 +15,13 @@ Open [the distributed demo](http://127.0.0.1:4217) and select Admin or Mechanic.
 | Component | Address | Responsibility |
 | --- | --- | --- |
 | Angular and Nginx | localhost:4217 | Serve the original frontend and proxy API calls |
-| Spring Cloud Gateway | localhost:8081 | Route customer requests to customer-service and remaining API calls to legacy |
+| Spring Cloud Gateway | localhost:8081 | Route customers and parts to their services and remaining API calls to legacy |
 | customer-service | internal port 8082 | Customer CRUD, search, validation and authorization |
+| inventory-service | internal port 8083 | Parts catalog, availability, low stock and restocking |
 | customer-db | localhost:15432 | PostgreSQL 18, database and user `customers`, local password `customers_demo` |
 | Keycloak | localhost:8180 | Login, logout, roles and token issuance |
 | legacy | internal port 8080 | Vehicles, orders, stock and dashboard |
-| legacy-db | internal port 5432 | Separate PostgreSQL volume for legacy data |
+| legacy-db | internal port 5432 | Legacy data and the shared parts table |
 
 ## Identity
 
@@ -28,7 +29,13 @@ Compose mounts `keycloak/auth.json` into the Angular image. The browser uses Key
 
 Keycloak runs in development mode with a disposable database. Realm settings and demo users come from `keycloak/workshop-realm.json`. Changes inside the running identity server disappear on container recreation. Sign in again after recreating it. Business data uses separate persistent volumes.
 
-## Where the boundary is today
+## Inventory and work orders
+
+The gateway forwards `/api/parts` and its subpaths to inventory-service. Mechanics can read the catalog. Only admins can edit it or receive stock. The gateway still routes `/api/work-orders/{id}/parts` to the order logic in legacy.
+
+Both services use the same parts table during this step of the migration. Legacy owns its Flyway migration and updates reservations, line items and order status in one transaction. Inventory locks the part row before receiving stock or changing a price. It cannot update the reservation column. On startup, the one-shot inventory-access container grants the inventory database role access to parts and exits successfully.
+
+## Customers and vehicles
 
 The customer service owns its schema through Flyway. Hibernate only validates it. The two initial demo owners match the vehicle owners seeded by the isolated legacy instance. Keep the two volumes together when backing up or restoring the demo. This is a fresh demo, not an importer for an existing database.
 
@@ -52,3 +59,5 @@ With Node, Chrome and PowerShell 7 installed, run the browser check against the 
 npm ci --prefix scripts
 node scripts/check-login.cjs
 ```
+
+The browser check also receives stock and removes its temporary part. To race two orders for one unit, run `node scripts/check-login.cjs --repair-demo` **only on a disposable demo**. This option leaves two orders and their part in the repair history. It verifies cancellation, restocking with an active reservation and rejection of duplicate completion.

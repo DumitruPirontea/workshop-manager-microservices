@@ -49,7 +49,7 @@ class GatewayApplicationTest {
         assertThat(client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(401);
     }
 
-    private static HttpServer upstream, customers;
+    private static HttpServer upstream, customers, inventory;
     private final HttpClient client = HttpClient.newHttpClient();
 
     @LocalServerPort
@@ -57,6 +57,14 @@ class GatewayApplicationTest {
 
     @DynamicPropertySource
     static void configure(DynamicPropertyRegistry registry) throws IOException {
+        inventory = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        inventory.createContext("/api/parts", exchange -> {
+            try (exchange) {
+                exchange.sendResponseHeaders(202, -1);
+            }
+        });
+        inventory.start();
+        registry.add("INVENTORY_SERVICE_URL", () -> "http://127.0.0.1:" + inventory.getAddress().getPort());
         customers = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         customers.createContext("/", exchange -> {
             try (exchange) {
@@ -81,6 +89,7 @@ class GatewayApplicationTest {
 
     @AfterAll
     static void stop() {
+        if (inventory != null) inventory.stop(0);
         if (customers != null) customers.stop(0);
         if (upstream != null) upstream.stop(0);
     }
@@ -102,6 +111,13 @@ class GatewayApplicationTest {
     void routesCustomerCollectionAndDetailsBeforeTheFallback() throws Exception {
         assertThat(get("/api/customers?page=0").statusCode()).isEqualTo(204);
         assertThat(get("/api/customers/42").statusCode()).isEqualTo(204);
+    }
+
+    @Test
+    void routesPartsButKeepsOrderLinesOnTheOrderService() throws Exception {
+        assertThat(get("/api/parts?lowStock=true").statusCode()).isEqualTo(202);
+        assertThat(get("/api/parts/7").statusCode()).isEqualTo(202);
+        assertThat(get("/api/work-orders/1/parts").statusCode()).isEqualTo(401);
     }
 
     @Test

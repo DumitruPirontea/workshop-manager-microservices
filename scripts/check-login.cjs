@@ -1,4 +1,5 @@
 const { chromium } = require("playwright-core");
+const checkInventory = require("./check-inventory.cjs");
 const assert = require("node:assert/strict");
 const { execFileSync } = require("node:child_process");
 
@@ -40,7 +41,17 @@ const { execFileSync } = require("node:child_process");
         p.waitForResponse((r) => r.url().includes("/api/customers") && r.ok()),
         click("Customers"),
       ]);
+      await Promise.all([
+        p.waitForResponse((r) => r.url().includes("/api/parts") && r.ok()),
+        click("Inventory"),
+      ]);
       if (role === "Admin") {
+        await checkInventory(
+          p.request,
+          base,
+          headers,
+          process.argv.includes("--repair-demo"),
+        );
         execFileSync(
           "pwsh",
           ["-NoProfile", "-File", __dirname + "/check-customers.ps1"],
@@ -50,7 +61,7 @@ const { execFileSync } = require("node:child_process");
           },
         );
       } else {
-        for (const path of ["customers", "vehicles"]) {
+        for (const path of ["customers", "vehicles", "parts"]) {
           const result = await p.request.post(base + "api/" + path, {
             headers,
             data: {},
