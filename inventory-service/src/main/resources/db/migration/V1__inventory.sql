@@ -11,3 +11,22 @@ CREATE TABLE parts (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT chk_parts_reservations CHECK (reserved_quantity BETWEEN 0 AND stock_quantity)
 );
+
+CREATE TABLE reservations (
+    order_id BIGINT NOT NULL,
+    part_id BIGINT NOT NULL REFERENCES parts(id),
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    state TEXT NOT NULL CHECK (state IN ('HELD', 'COMPLETED', 'CANCELLED')),
+    PRIMARY KEY (order_id, part_id)
+);
+
+CREATE INDEX reservations_part ON reservations(part_id);
+
+CREATE TABLE stock_receipts (
+    order_id BIGINT PRIMARY KEY,
+    revision BIGINT NOT NULL,
+    action TEXT NOT NULL,
+    part_id BIGINT,
+    quantity INTEGER NOT NULL,
+    price NUMERIC(12,2) NOT NULL
+);

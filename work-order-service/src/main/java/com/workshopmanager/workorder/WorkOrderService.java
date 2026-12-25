@@ -36,7 +36,7 @@ class WorkOrderService {
 
     @Transactional
     WorkOrderDetails create(Long vehicleId, String description, BigDecimal laborCost) {
-        resources.requireVehicle(vehicleId);
+        resources.keepVehicle(vehicleId);
         var order = new WorkOrder(vehicleId, description);
         order.edit(description, laborCost);
         order.recalculate(BigDecimal.ZERO);
@@ -56,7 +56,8 @@ class WorkOrderService {
         if (lines.findByWorkOrderIdAndPartId(id, partId).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Part already assigned");
         }
-        var price = resources.reserve(partId, quantity);
+        var budget = new BigDecimal("9999999999.99").subtract(order.getTotalCost());
+        var price = resources.move(id, order.nextStockRevision(), "RESERVE", partId, quantity, budget);
         lines.save(new WorkOrderPart(order, partId, quantity, price));
         return recalculate(order);
     }
@@ -66,7 +67,7 @@ class WorkOrderService {
         var order = lockOpen(id);
         var line = lines.findByWorkOrderIdAndPartId(id, partId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Part not assigned"));
-        resources.settle(partId, line.getQuantity(), false);
+        resources.move(id, order.nextStockRevision(), "REMOVE", partId, 0, null);
         lines.delete(line);
         return recalculate(order);
     }
@@ -80,12 +81,9 @@ class WorkOrderService {
         if (!allowed) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Invalid order transition");
         }
-        // All orders lock inventory in ascending part ID order.
         var items = lines.findByWorkOrderId(id);
         if (next != WorkOrderStatus.IN_PROGRESS) {
-            for (var item : items) {
-                resources.settle(item.getPartId(), item.getQuantity(), next == WorkOrderStatus.COMPLETED);
-            }
+            resources.move(id, order.nextStockRevision(), next.name(), null, 0, null);
         }
         order.changeStatus(next);
         orders.flush();

@@ -19,7 +19,7 @@ class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
-                        .requestMatchers("/api/work-orders/**").hasAnyAuthority("SCOPE_ADMIN", "SCOPE_MECHANIC")
+                        .requestMatchers("/api/work-orders/**", "/internal/summary").hasAnyAuthority("SCOPE_ADMIN", "SCOPE_MECHANIC")
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(resource -> resource.jwt(withDefaults()))
                 .build();

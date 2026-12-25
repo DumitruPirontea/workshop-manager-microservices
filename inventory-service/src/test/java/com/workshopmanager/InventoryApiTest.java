@@ -53,11 +53,31 @@ class InventoryApiTest {
 
     @BeforeEach
     void seed() {
-        jdbc.sql("delete from parts").update();
+        jdbc.sql("truncate reservations, stock_receipts, parts").update();
         jdbc.sql("""
                 insert into parts (id, name, reference, unit_price, stock_quantity, reserved_quantity, minimum_stock)
                 values (50, 'Filter', 'TEST-50', 20, 4, 3, 1)
                 """).update();
+    }
+
+    @Test
+    void replayIsSafeAndFailedReservationRollsBack() throws Exception {
+        String body = """
+                {"action":"RESERVE","partId":50,"quantity":1,"budget":30}
+                """;
+        mvc.perform(put("/internal/stock/1/1").header("Authorization", ADMIN).contentType("application/json")
+                .content(body.replace("30", "1"))).andExpect(status().isConflict());
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(put("/internal/stock/1/1").header("Authorization", ADMIN).contentType("application/json")
+                    .content(body)).andExpect(status().isOk());
+        }
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(put("/internal/stock/1/2").header("Authorization", ADMIN).contentType("application/json")
+                    .content("{\"action\":\"COMPLETED\",\"quantity\":0}")).andExpect(status().isOk());
+        }
+        mvc.perform(get(URL + "/50").header("Authorization", ADMIN))
+                .andExpect(jsonPath("$.stockQuantity").value(3))
+                .andExpect(jsonPath("$.reservedQuantity").value(3));
     }
 
     @Test

@@ -21,6 +21,8 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/parts/**").hasAnyAuthority("SCOPE_ADMIN", "SCOPE_MECHANIC")
                         .requestMatchers("/api/parts/**").hasAuthority("SCOPE_ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/internal/stock/**").hasAnyAuthority("SCOPE_ADMIN", "SCOPE_MECHANIC")
+                        .requestMatchers(HttpMethod.GET, "/internal/summary").hasAnyAuthority("SCOPE_ADMIN", "SCOPE_MECHANIC")
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(resource -> resource.jwt(withDefaults()))
                 .build();

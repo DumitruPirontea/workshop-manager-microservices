@@ -28,6 +28,12 @@ public class WorkOrder extends TimestampedEntity {
     @Column(name = "vehicle_id", nullable = false, updatable = false)
     private Long vehicleId;
 
+    private long stockRevision;
+
+    long nextStockRevision() {
+        return ++stockRevision;
+    }
+
     @Column(nullable = false, columnDefinition = "text")
     private String description;
 

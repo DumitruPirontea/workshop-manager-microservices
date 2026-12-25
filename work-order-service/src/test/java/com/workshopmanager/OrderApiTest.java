@@ -1,5 +1,9 @@
 package com.workshopmanager;
 
+import com.workshopmanager.workorder.OrderResources;
+import java.math.BigDecimal;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 import java.util.Locale;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +30,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class OrderApiTest {
     @MockitoBean
     private JwtDecoder decoder;
+
+    @MockitoBean
+    private OrderResources resources;
 
     @BeforeEach
     void tokens() {
@@ -55,8 +62,10 @@ class OrderApiTest {
 
     @BeforeEach
     void seed() {
-        jdbc.sql("truncate work_order_parts, work_orders, parts").update();
-        jdbc.sql("insert into parts (id,name,reference,unit_price,stock_quantity) values (10,'Oil','OIL',12.50,1)").update();
+        jdbc.sql("truncate work_order_parts, work_orders restart identity").update();
+        Mockito.when(resources.move(Mockito.anyLong(), Mockito.anyLong(), Mockito.eq("RESERVE"),
+                Mockito.eq(10L), Mockito.eq(1), Mockito.any())).thenReturn(new BigDecimal("12.50"));
+        Mockito.doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND)).when(resources).keepVehicle(99L);
     }
 
     private String create(String labor) throws Exception {
@@ -65,11 +74,6 @@ class OrderApiTest {
                         {"vehicleId":1,"description":"Oil change","laborCost":%s}
                         """.formatted(labor)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getHeader("Location");
-    }
-
-    private void stock(int onHand, int reserved) {
-        assertThat(jdbc.sql("select stock_quantity from parts where id=10").query(Integer.class).single()).isEqualTo(onHand);
-        assertThat(jdbc.sql("select reserved_quantity from parts where id=10").query(Integer.class).single()).isEqualTo(reserved);
     }
 
     private void transition(String url, String next, int expected) throws Exception {
@@ -82,8 +86,6 @@ class OrderApiTest {
         String url = create("20");
         mvc.perform(post(url + "/parts").header("Authorization", MECHANIC).contentType("application/json").content(LINE))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalCost").value(32.5));
-        stock(1,1);
-        jdbc.sql("update parts set unit_price=99 where id=10").update();
         transition(url, "COMPLETED", 409);
         transition(url, "IN_PROGRESS", 200);
         transition(url, "COMPLETED", 200);
@@ -91,7 +93,9 @@ class OrderApiTest {
         mvc.perform(get(url).header("Authorization", "Bearer admin"))
                 .andExpect(jsonPath("$.parts[0].unitPrice").value(12.5))
                 .andExpect(jsonPath("$.completedAt").isNotEmpty());
-        stock(0,0);
+        Mockito.verify(resources).move(1L, 2L, "COMPLETED", null, 0, null);
+        mvc.perform(get("/internal/summary").header("Authorization", MECHANIC))
+                .andExpect(jsonPath("$.revenue").value(32.5)).andExpect(jsonPath("$.completedOrders").value(1));
     }
 
     @Test
@@ -100,14 +104,12 @@ class OrderApiTest {
         for (int i = 0; i < 2; i++) {
             mvc.perform(post(url + "/parts").header("Authorization", MECHANIC).contentType("application/json").content(LINE))
                     .andExpect(status().isOk());
-            stock(1,1);
             if (i == 0) {
                 mvc.perform(delete(url + "/parts/10").header("Authorization", MECHANIC))
                         .andExpect(status().isOk()).andExpect(jsonPath("$.totalCost").value(0));
             } else {
                 transition(url, "CANCELLED", 200);
             }
-            stock(1,0);
         }
     }
 
@@ -116,7 +118,7 @@ class OrderApiTest {
         String url = create("9999999999.99");
         mvc.perform(post(url + "/parts").header("Authorization", MECHANIC).contentType("application/json").content(LINE))
                 .andExpect(status().isConflict());
-        stock(1,0);
+        assertThat(jdbc.sql("select stock_revision from work_orders").query(Long.class).single()).isZero();
         mvc.perform(get(url).header("Authorization", MECHANIC)).andExpect(jsonPath("$.parts").isEmpty());
     }
 
