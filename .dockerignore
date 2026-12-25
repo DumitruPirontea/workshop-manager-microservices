@@ -10,3 +10,5 @@
 !inventory-service/src/main/
 !work-order-service/pom.xml
 !work-order-service/src/main/
+!dashboard-service/pom.xml
+!dashboard-service/src/main/

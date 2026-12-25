@@ -1,10 +1,10 @@
-# Workshop Manager - incremental migration
+# Workshop Manager - microservices
 
-Run the same Angular client against a gateway, three services and an isolated copy of the remaining monolith. This demo uses its own data. It can run alongside the original application on port 4200.
+Run the same Angular client as the [standalone monolith](https://github.com/DumitruPirontea/workshop-manager-monolith) against four independent Spring Boot services. The demos can run side by side and keep separate data.
 
 ## Start the demo
 
-Place the [frontend](https://github.com/DumitruPirontea/workshop-manager-frontend), [monolith](https://github.com/DumitruPirontea/workshop-manager-monolith) and this repository in the same directory using the default repository names. Start Docker and run this command from workshop-manager-microservices.
+Clone the [frontend](https://github.com/DumitruPirontea/workshop-manager-frontend) and this repository into sibling folders using their default names. Start Docker and run this command from `workshop-manager-microservices`.
 
 ```sh
 docker compose up --build --wait
@@ -15,36 +15,37 @@ Open [the distributed demo](http://127.0.0.1:4217) and select Admin or Mechanic.
 | Component | Address | Responsibility |
 | --- | --- | --- |
 | Angular and Nginx | localhost:4217 | Serve the original frontend and proxy API calls |
-| Spring Cloud Gateway | localhost:8081 | Route customers, parts and orders to their services and remaining API calls to legacy |
-| customer-service | internal port 8082 | Customer CRUD, search, validation and authorization |
-| inventory-service | internal port 8083 | Parts catalog, availability, low stock and restocking |
-| work-order-service | internal port 8084 | Repair history, line items, stock reservations and order transitions |
-| customer-db | localhost:15432 | PostgreSQL 18, database and user `customers`, local password `customers_demo` |
+| Spring Cloud Gateway | localhost:8081 | Route the five public API resources and validate access tokens |
+| customer-service | internal port 8082 | Customers, vehicles and ownership |
+| inventory-service | internal port 8083 | Parts, stock and reservations |
+| work-order-service | internal port 8084 | Repairs, order transitions and line items |
+| dashboard-service | internal port 8085 | Combine live summaries from the three data services |
 | Keycloak | localhost:8180 | Login, logout, roles and token issuance |
-| legacy | internal port 8080 | Vehicles, owner references and dashboard |
-| legacy-db | internal port 5432 | Vehicles, work orders and shared stock |
+
+Each data service runs Flyway against its own PostgreSQL 18 instance. To inspect the demo with DBeaver, connect to 127.0.0.1 using the matching port.
+
+| Service | Port | Database and user | Local password |
+| --- | --- | --- | --- |
+| Customers | 15432 | customers | customers_demo |
+| Inventory | 15433 | inventory | inventory_demo |
+| Work orders | 15434 | orders | orders_demo |
+
+**Upgrading from the shared database demo**. Stop the old stack with `docker compose down` before switching versions. The new volumes start with sample records. Compose does not import data from previous volumes. Preserve all three new volumes together when backing up the demo.
 
 ## Identity
 
-Compose mounts `keycloak/auth.json` into the Angular image. The browser uses Keycloak's authorization code flow with PKCE (S256). The public client has no secret and password grants are disabled. The gateway, all three services and the isolated legacy API each verify JWTs using the workshop realm's signing keys, issuer, workshop-api audience and workshop_roles claim. Customer requests no longer require a separate identity lookup. The standalone monolith keeps its own sign-in flow.
+Compose mounts `keycloak/auth.json` into the Angular image. The browser uses Keycloak's authorization code flow with PKCE (S256). The public client has no secret and password grants are disabled. The gateway and all four services each verify JWTs using the workshop realm's signing keys, issuer, workshop-api audience and workshop_roles claim. Customer requests no longer require a separate identity lookup. The standalone monolith keeps its own sign-in flow.
 
 Keycloak runs in development mode with a disposable database. Realm settings and demo users come from `keycloak/workshop-realm.json`. Changes inside the running identity server disappear on container recreation. Sign in again after recreating it. Business data uses separate persistent volumes.
 
-## Inventory and work orders
+## Follow a repair
 
-The gateway forwards `/api/parts` and its subpaths to inventory-service. Mechanics can read the catalog. Only admins can edit it or receive stock. Both roles can use `/api/work-orders` and its subpaths, including `/api/work-orders/{id}/parts`. The gateway sends these requests to work-order-service.
+1. The gateway routes `/api/customers` and `/api/vehicles` to customer-service. A local foreign key protects ownership. When a repair starts, work-order-service marks the vehicle as having history before saving the order. This prevents a concurrent delete. A failed order insert can leave that flag set.
+2. When a mechanic adds a part, work-order-service sends a stock command to inventory-service with the order ID and revision. Inventory checks availability, reserves units and returns the price. It stores the latest receipt per order so a retry of the same revision can return the original result without moving stock twice.
+3. Cancelling releases the reservation. Completing consumes it. Repeating the close returns HTTP 409.
+4. The dashboard requests three summaries over HTTP with the user's bearer token. Counts and revenue may reflect slightly different instants. The gateway exposes no internal endpoints.
 
-Both services use the same parts table during this step of the migration. Legacy runs Flyway migrations. The order service updates reservations, line items and order status in one PostgreSQL transaction. The reservation query checks availability and captures the price in the same statement. Closing a repair locks the order and processes parts by ID. A repeated close returns 409 and leaves stock and revenue unchanged. Inventory locks the part row before receiving stock or changing a price. It cannot update the reservation column. On startup, the one-shot inventory-access container configures separate database roles for inventory and orders, then exits. The repairs role can read vehicle IDs and part prices but cannot change either.
-
-## Customers and vehicles
-
-The customer service owns its schema through Flyway. Hibernate only validates it. The two initial demo owners match the vehicle owners seeded by the isolated legacy instance. Keep the two volumes together when backing up or restoring the demo. This is a fresh demo, not an importer for an existing database.
-
-Both roles can read customer records. Only admins can change them.
-
-The legacy vehicle foreign key still requires an owner ID. On creation, the service reserves one through the legacy API using a generic placeholder. New contact details and edits stay in customer-db. The placeholder also keeps the dashboard count current. A failed local insert triggers a best-effort release of the reserved ID. When deleting a customer, the service flushes its local change and requests removal of the reference. An existing vehicle causes a 409 and rolls back the local delete.
-
-These are two local transactions. A lost response or process failure between commits can leave an unmatched reference. The adapter is temporary until vehicle ownership and dashboard counts move out of the legacy application. Do not mix this stack with the original database or write directly to the legacy customer endpoint.
+Each service commits locally. A network failure triggers one retry of the stock command. If inventory commits and the order transaction fails, repeat the same operation before making another change. Persistent inconsistencies require manual reconciliation. This demo has no distributed transaction or background recovery worker.
 
 ## Verify
 

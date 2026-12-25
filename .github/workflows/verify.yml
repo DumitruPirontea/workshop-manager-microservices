@@ -17,3 +17,4 @@ jobs:
       - run: bash mvnw -B -ntp verify
       - run: docker compose config --quiet
       - run: node --check scripts/check-login.cjs
+      - run: node --check scripts/check-inventory.cjs

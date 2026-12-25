@@ -57,6 +57,7 @@ module.exports = async function checkInventory(
       laborCost: 10,
     });
   const orders = await Promise.all([create(), create()]);
+  await send("DELETE", "vehicles/" + vehicleId, 409);
   const paths = orders.map((o) => "work-orders/" + o.id);
   const line = { partId: part.id, quantity: 1 };
   const results = await Promise.all(

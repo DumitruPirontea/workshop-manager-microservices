@@ -42,6 +42,10 @@ const { execFileSync } = require("node:child_process");
         click("Customers"),
       ]);
       await Promise.all([
+        p.waitForResponse((r) => r.url().includes("/api/vehicles") && r.ok()),
+        click("Vehicles"),
+      ]);
+      await Promise.all([
         p.waitForResponse((r) => r.url().includes("/api/parts") && r.ok()),
         click("Inventory"),
       ]);
