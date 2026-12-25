@@ -1,0 +1,11 @@
+server:
+  address: 127.0.0.1
+  port: 8084
+
+spring:
+  application:
+    name: work-order-service
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
