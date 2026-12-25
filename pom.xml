@@ -19,6 +19,7 @@
         <module>customer-service</module>
         <module>inventory-service</module>
         <module>work-order-service</module>
+        <module>dashboard-service</module>
     </modules>
 
     <properties>

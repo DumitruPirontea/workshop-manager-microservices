@@ -22,6 +22,7 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/customers/**", "/api/vehicles/**").hasAnyAuthority("SCOPE_ADMIN", "SCOPE_MECHANIC")
                         .requestMatchers("/api/customers/**", "/api/vehicles/**").hasAuthority("SCOPE_ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/internal/vehicles/*/history").hasAnyAuthority("SCOPE_ADMIN", "SCOPE_MECHANIC")
+                        .requestMatchers(HttpMethod.GET, "/internal/summary").hasAnyAuthority("SCOPE_ADMIN", "SCOPE_MECHANIC")
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(resource -> resource.jwt(withDefaults()))
                 .build();

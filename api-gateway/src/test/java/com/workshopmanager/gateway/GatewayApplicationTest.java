@@ -92,7 +92,7 @@ class GatewayApplicationTest {
             }
         });
         upstream.start();
-        registry.add("MONOLITH_URL", () -> "http://127.0.0.1:" + upstream.getAddress().getPort());
+        registry.add("DASHBOARD_SERVICE_URL", () -> "http://127.0.0.1:" + upstream.getAddress().getPort());
     }
 
     @AfterAll
@@ -111,13 +111,16 @@ class GatewayApplicationTest {
 
     @Test
     void forwardsPathQueryAndTokenAndPreservesUpstreamStatus() throws Exception {
-        var response = get("/api/vehicles?page=2");
+        var response = get("/api/dashboard?page=2");
         assertThat(response.statusCode()).isEqualTo(401);
-        assertThat(response.body()).isEqualTo("GET /api/vehicles?page=2 Bearer admin");
+        assertThat(response.body()).isEqualTo("GET /api/dashboard?page=2 Bearer admin");
     }
 
     @Test
-    void routesCustomerCollectionAndDetailsBeforeTheFallback() throws Exception {
+    void routesCustomersAndVehicles() throws Exception {
+        assertThat(get("/api/vehicles?page=2").statusCode()).isEqualTo(204);
+        assertThat(get("/api/vehicles/1").statusCode()).isEqualTo(204);
+        assertThat(get("/api/unknown").statusCode()).isEqualTo(404);
         assertThat(get("/api/customers?page=0").statusCode()).isEqualTo(204);
         assertThat(get("/api/customers/42").statusCode()).isEqualTo(204);
     }
