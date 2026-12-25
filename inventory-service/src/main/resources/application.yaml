@@ -1,0 +1,11 @@
+server:
+  address: 127.0.0.1
+  port: 8083
+
+spring:
+  application:
+    name: inventory-service
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
