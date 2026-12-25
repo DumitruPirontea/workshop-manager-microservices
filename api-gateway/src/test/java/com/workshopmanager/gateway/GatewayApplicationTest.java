@@ -44,6 +44,26 @@ class GatewayApplicationTest {
     }
 
     @Test
+    void publicDocumentationCoversGatewayRoutesOnly() throws Exception {
+        var root = URI.create("http://127.0.0.1:" + port);
+        var page = client.send(HttpRequest.newBuilder(root.resolve("/docs.html")).build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(page.statusCode()).isEqualTo(200);
+        assertThat(page.body()).contains("/openapi.yaml");
+        var spec = client.send(HttpRequest.newBuilder(root.resolve("/openapi.yaml")).build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(spec.statusCode()).isEqualTo(200);
+        java.util.Map<String, Object> document = new org.yaml.snakeyaml.Yaml().load(spec.body());
+        assertThat(document.get("openapi")).isEqualTo("3.0.3");
+        var paths = (java.util.Map<?, ?>) document.get("paths");
+        assertThat(paths.keySet().stream().map(Object::toString).toList()).containsExactlyInAnyOrder(
+                "/api/customers", "/api/customers/{id}", "/api/vehicles", "/api/vehicles/{id}",
+                "/api/parts", "/api/parts/{id}", "/api/parts/{id}/stock", "/api/dashboard",
+                "/api/work-orders", "/api/work-orders/{id}", "/api/work-orders/{id}/status",
+                "/api/work-orders/{id}/parts", "/api/work-orders/{id}/parts/{partId}");
+    }
+
+    @Test
     void rejectsMissingToken() throws Exception {
         var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/customers")).build();
         assertThat(client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(401);

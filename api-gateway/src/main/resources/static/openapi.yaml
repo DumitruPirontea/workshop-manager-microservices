@@ -1,0 +1,688 @@
+openapi: 3.0.3
+info:
+  title: Workshop Manager
+  version: 1.0.0
+  description: Authorize with a Keycloak access token. Changes affect the running demo.
+servers:
+  - url: /
+security:
+  - bearerAuth: []
+paths:
+  /api/customers:
+    get:
+      tags: [customers]
+      operationId: listCustomers
+      summary: List customers
+      description: Admin or mechanic.
+      parameters:
+        - { $ref: '#/components/parameters/search' }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/size' }
+        - { $ref: '#/components/parameters/sort' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerPage' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '400': { $ref: '#/components/responses/Error400' }
+    post:
+      tags: [customers]
+      operationId: createCustomer
+      summary: Create a customer
+      description: Admin only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Customer' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '400': { $ref: '#/components/responses/Error400' }
+        '409': { $ref: '#/components/responses/Error409' }
+  /api/customers/{id}:
+    get:
+      tags: [customers]
+      operationId: getCustomer
+      summary: Get a customer
+      description: Admin or mechanic.
+      parameters:
+        - { $ref: '#/components/parameters/id' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Customer' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '404': { $ref: '#/components/responses/Error404' }
+    put:
+      tags: [customers]
+      operationId: updateCustomer
+      summary: Edit a customer
+      description: Admin only.
+      parameters:
+        - { $ref: '#/components/parameters/id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Customer' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '400': { $ref: '#/components/responses/Error400' }
+        '404': { $ref: '#/components/responses/Error404' }
+        '409': { $ref: '#/components/responses/Error409' }
+    delete:
+      tags: [customers]
+      operationId: deleteCustomer
+      summary: Delete a customer
+      description: Admin only.
+      parameters:
+        - { $ref: '#/components/parameters/id' }
+      responses:
+        '204':
+          description: Deleted
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '404': { $ref: '#/components/responses/Error404' }
+        '409': { $ref: '#/components/responses/Error409' }
+  /api/vehicles:
+    get:
+      tags: [vehicles]
+      operationId: listVehicles
+      summary: List vehicles
+      description: Admin or mechanic.
+      parameters:
+        - { $ref: '#/components/parameters/search' }
+        - { $ref: '#/components/parameters/customerId' }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/size' }
+        - { $ref: '#/components/parameters/sort' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VehiclePage' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '400': { $ref: '#/components/responses/Error400' }
+    post:
+      tags: [vehicles]
+      operationId: createVehicle
+      summary: Create a vehicle
+      description: Admin only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VehicleInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Vehicle' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '400': { $ref: '#/components/responses/Error400' }
+        '404': { $ref: '#/components/responses/Error404' }
+        '409': { $ref: '#/components/responses/Error409' }
+  /api/vehicles/{id}:
+    get:
+      tags: [vehicles]
+      operationId: getVehicle
+      summary: Get a vehicle
+      description: Admin or mechanic.
+      parameters:
+        - { $ref: '#/components/parameters/id' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Vehicle' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '404': { $ref: '#/components/responses/Error404' }
+    put:
+      tags: [vehicles]
+      operationId: updateVehicle
+      summary: Edit a vehicle
+      description: Admin only.
+      parameters:
+        - { $ref: '#/components/parameters/id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VehicleInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Vehicle' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '400': { $ref: '#/components/responses/Error400' }
+        '404': { $ref: '#/components/responses/Error404' }
+        '409': { $ref: '#/components/responses/Error409' }
+    delete:
+      tags: [vehicles]
+      operationId: deleteVehicle
+      summary: Delete a vehicle
+      description: Admin only.
+      parameters:
+        - { $ref: '#/components/parameters/id' }
+      responses:
+        '204':
+          description: Deleted
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '404': { $ref: '#/components/responses/Error404' }
+        '409': { $ref: '#/components/responses/Error409' }
+  /api/parts:
+    get:
+      tags: [parts]
+      operationId: listParts
+      summary: List parts
+      description: Admin or mechanic.
+      parameters:
+        - { $ref: '#/components/parameters/search' }
+        - { $ref: '#/components/parameters/lowStock' }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/size' }
+        - { $ref: '#/components/parameters/sort' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PartPage' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '400': { $ref: '#/components/responses/Error400' }
+    post:
+      tags: [parts]
+      operationId: createPart
+      summary: Create a part
+      description: Admin only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PartInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Part' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '400': { $ref: '#/components/responses/Error400' }
+        '409': { $ref: '#/components/responses/Error409' }
+  /api/parts/{id}:
+    get:
+      tags: [parts]
+      operationId: getPart
+      summary: Get a part
+      description: Admin or mechanic.
+      parameters:
+        - { $ref: '#/components/parameters/id' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Part' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '404': { $ref: '#/components/responses/Error404' }
+    put:
+      tags: [parts]
+      operationId: updatePart
+      summary: Edit a part
+      description: Admin only. Omit stockQuantity. Use the stock endpoint to receive units.
+      parameters:
+        - { $ref: '#/components/parameters/id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PartInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Part' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '400': { $ref: '#/components/responses/Error400' }
+        '404': { $ref: '#/components/responses/Error404' }
+        '409': { $ref: '#/components/responses/Error409' }
+    delete:
+      tags: [parts]
+      operationId: deletePart
+      summary: Delete a part
+      description: Admin only.
+      parameters:
+        - { $ref: '#/components/parameters/id' }
+      responses:
+        '204':
+          description: Deleted
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '404': { $ref: '#/components/responses/Error404' }
+        '409': { $ref: '#/components/responses/Error409' }
+  /api/work-orders:
+    get:
+      tags: [work-orders]
+      operationId: listWorkOrders
+      summary: List work orders
+      description: Admin or mechanic.
+      parameters:
+        - { $ref: '#/components/parameters/vehicleId' }
+        - { $ref: '#/components/parameters/status' }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/size' }
+        - { $ref: '#/components/parameters/sort' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkOrderPage' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '400': { $ref: '#/components/responses/Error400' }
+    post:
+      tags: [work-orders]
+      operationId: createWorkOrder
+      summary: Create a work order
+      description: Admin or mechanic.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateOrder' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkOrderDetails' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '400': { $ref: '#/components/responses/Error400' }
+        '404': { $ref: '#/components/responses/Error404' }
+        '409': { $ref: '#/components/responses/Error409' }
+        '503': { $ref: '#/components/responses/Error503' }
+  /api/work-orders/{id}:
+    get:
+      tags: [work-orders]
+      operationId: getWorkOrder
+      summary: Get a work order
+      description: Admin or mechanic.
+      parameters:
+        - { $ref: '#/components/parameters/id' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkOrderDetails' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '404': { $ref: '#/components/responses/Error404' }
+    put:
+      tags: [work-orders]
+      operationId: updateWorkOrder
+      summary: Edit a work order
+      description: Admin or mechanic.
+      parameters:
+        - { $ref: '#/components/parameters/id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EditOrder' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkOrderDetails' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '400': { $ref: '#/components/responses/Error400' }
+        '404': { $ref: '#/components/responses/Error404' }
+        '409': { $ref: '#/components/responses/Error409' }
+        '503': { $ref: '#/components/responses/Error503' }
+  /api/parts/{id}/stock:
+    patch:
+      tags: [parts]
+      operationId: restock
+      summary: Receive stock
+      description: Admin only.
+      parameters:
+        - { $ref: '#/components/parameters/id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Restock' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Part' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '400': { $ref: '#/components/responses/Error400' }
+        '404': { $ref: '#/components/responses/Error404' }
+        '409': { $ref: '#/components/responses/Error409' }
+  /api/work-orders/{id}/status:
+    patch:
+      tags: [work-orders]
+      operationId: transitionOrder
+      summary: Change order status
+      description: Admin or mechanic. Start a pending order before completing it. Cancellation releases reservations. Closed orders cannot change.
+      parameters:
+        - { $ref: '#/components/parameters/id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Transition' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkOrderDetails' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '400': { $ref: '#/components/responses/Error400' }
+        '404': { $ref: '#/components/responses/Error404' }
+        '409': { $ref: '#/components/responses/Error409' }
+        '503': { $ref: '#/components/responses/Error503' }
+  /api/work-orders/{id}/parts:
+    post:
+      tags: [work-orders]
+      operationId: reservePart
+      summary: Reserve a part
+      description: Admin or mechanic.
+      parameters:
+        - { $ref: '#/components/parameters/id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Assignment' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkOrderDetails' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '400': { $ref: '#/components/responses/Error400' }
+        '404': { $ref: '#/components/responses/Error404' }
+        '409': { $ref: '#/components/responses/Error409' }
+        '503': { $ref: '#/components/responses/Error503' }
+  /api/work-orders/{id}/parts/{partId}:
+    delete:
+      tags: [work-orders]
+      operationId: releasePart
+      summary: Release a reservation
+      description: Admin or mechanic.
+      parameters:
+        - { $ref: '#/components/parameters/id' }
+        - { $ref: '#/components/parameters/partId' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkOrderDetails' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '404': { $ref: '#/components/responses/Error404' }
+        '409': { $ref: '#/components/responses/Error409' }
+        '503': { $ref: '#/components/responses/Error503' }
+  /api/dashboard:
+    get:
+      tags: [dashboard]
+      operationId: getDashboard
+      summary: Get workshop totals and the five latest orders
+      description: Admin or mechanic.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Dashboard' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '503': { $ref: '#/components/responses/Error503' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    id: { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    partId: { name: partId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    page: { name: page, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+    size: { name: size, in: query, schema: { type: integer, minimum: 1, default: 20 } }
+    sort: { name: sort, in: query, schema: { type: string, example: 'id,desc' } }
+    search: { name: search, in: query, schema: { type: string } }
+    vehicleId: { name: vehicleId, in: query, schema: { $ref: '#/components/schemas/Id' } }
+    customerId: { name: customerId, in: query, schema: { $ref: '#/components/schemas/Id' } }
+    lowStock: { name: lowStock, in: query, schema: { type: boolean, default: false } }
+    status: { name: status, in: query, schema: { $ref: '#/components/schemas/Status' } }
+  responses:
+    Error400: { description: Invalid request }
+    Error401: { description: Missing or invalid token }
+    Error403: { description: Insufficient role }
+    Error404: { description: Record not found }
+    Error409: { description: Conflict with current data or state }
+    Error503: { description: A dependent service is unavailable }
+  schemas:
+    Id:
+      { type: integer, format: int64, minimum: 1 }
+    Count:
+      { type: integer, minimum: 0 }
+    Money:
+      { type: number, minimum: 0, multipleOf: 0.01, example: 24.50 }
+    Timestamp:
+      { type: string, format: date-time }
+    Status:
+      { type: string, enum: [PENDING, IN_PROGRESS, COMPLETED, CANCELLED] }
+    PageMetadata:
+      type: object
+      required: [size, number, totalElements, totalPages]
+      properties:
+        size: { $ref: '#/components/schemas/Count' }
+        number: { $ref: '#/components/schemas/Count' }
+        totalElements: { $ref: '#/components/schemas/Count' }
+        totalPages: { $ref: '#/components/schemas/Count' }
+    CustomerInput:
+      type: object
+      required: [firstName, lastName]
+      properties:
+        firstName: { type: string, minLength: 1, maxLength: 100, example: 'Alex' }
+        lastName: { type: string, minLength: 1, maxLength: 100, example: 'Vega' }
+        email: { type: string, format: email, maxLength: 254, nullable: true }
+        phone: { type: string, maxLength: 30, nullable: true }
+    Customer:
+      type: object
+      required: [id, firstName, lastName, createdAt, updatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        firstName: { type: string, minLength: 1, maxLength: 100, example: 'Alex' }
+        lastName: { type: string, minLength: 1, maxLength: 100, example: 'Vega' }
+        email: { type: string, format: email, maxLength: 254, nullable: true }
+        phone: { type: string, maxLength: 30, nullable: true }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+    VehicleInput:
+      type: object
+      required: [customerId, licensePlate, brand, model, year, mileage, fuelType]
+      properties:
+        customerId: { $ref: '#/components/schemas/Id' }
+        licensePlate: { type: string, minLength: 1, maxLength: 20, example: '1234ABC' }
+        brand: { type: string, minLength: 1, maxLength: 80, example: 'Seat' }
+        model: { type: string, minLength: 1, maxLength: 100, example: 'Leon' }
+        year: { type: integer, minimum: 1886, maximum: 9999, example: 2020 }
+        mileage: { $ref: '#/components/schemas/Count' }
+        fuelType: { type: string, enum: [PETROL, DIESEL, HYBRID, ELECTRIC, OTHER] }
+    Vehicle:
+      type: object
+      required: [id, customerId, licensePlate, brand, model, year, mileage, fuelType, createdAt, updatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        customerId: { $ref: '#/components/schemas/Id' }
+        licensePlate: { type: string, minLength: 1, maxLength: 20, example: '1234ABC' }
+        brand: { type: string, minLength: 1, maxLength: 80, example: 'Seat' }
+        model: { type: string, minLength: 1, maxLength: 100, example: 'Leon' }
+        year: { type: integer, minimum: 1886, maximum: 9999, example: 2020 }
+        mileage: { $ref: '#/components/schemas/Count' }
+        fuelType: { type: string, enum: [PETROL, DIESEL, HYBRID, ELECTRIC, OTHER] }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+    PartInput:
+      type: object
+      required: [name, reference, unitPrice, minimumStock]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 150, example: 'Oil filter' }
+        reference: { type: string, minLength: 1, maxLength: 80, example: 'OF-17' }
+        description: { type: string, nullable: true }
+        unitPrice: { $ref: '#/components/schemas/Money' }
+        stockQuantity: { $ref: '#/components/schemas/Count' }
+        minimumStock: { $ref: '#/components/schemas/Count' }
+    Part:
+      type: object
+      required: [id, name, reference, unitPrice, stockQuantity, minimumStock, reservedQuantity, availableQuantity, lowStock]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string, minLength: 1, maxLength: 150, example: 'Oil filter' }
+        reference: { type: string, minLength: 1, maxLength: 80, example: 'OF-17' }
+        description: { type: string, nullable: true }
+        unitPrice: { $ref: '#/components/schemas/Money' }
+        stockQuantity: { $ref: '#/components/schemas/Count' }
+        minimumStock: { $ref: '#/components/schemas/Count' }
+        reservedQuantity: { $ref: '#/components/schemas/Count' }
+        availableQuantity: { $ref: '#/components/schemas/Count' }
+        lowStock: { type: boolean }
+    Restock:
+      type: object
+      required: [quantity]
+      properties:
+        quantity: { type: integer, minimum: 1 }
+    CreateOrder:
+      type: object
+      required: [vehicleId, description, laborCost]
+      properties:
+        vehicleId: { $ref: '#/components/schemas/Id' }
+        description: { type: string, minLength: 1, example: 'Replace filter' }
+        laborCost: { $ref: '#/components/schemas/Money' }
+    EditOrder:
+      type: object
+      required: [description, laborCost]
+      properties:
+        description: { type: string, minLength: 1, example: 'Replace filter' }
+        laborCost: { $ref: '#/components/schemas/Money' }
+    Transition:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [IN_PROGRESS, COMPLETED, CANCELLED] }
+    Assignment:
+      type: object
+      required: [partId, quantity]
+      properties:
+        partId: { $ref: '#/components/schemas/Id' }
+        quantity: { type: integer, minimum: 1 }
+    Line:
+      type: object
+      required: [partId, quantity, unitPrice]
+      properties:
+        partId: { $ref: '#/components/schemas/Id' }
+        quantity: { type: integer, minimum: 1 }
+        unitPrice: { $ref: '#/components/schemas/Money' }
+    WorkOrder:
+      type: object
+      required: [id, vehicleId, description, laborCost, status, totalCost, createdAt, updatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        vehicleId: { $ref: '#/components/schemas/Id' }
+        description: { type: string, minLength: 1, example: 'Replace filter' }
+        laborCost: { $ref: '#/components/schemas/Money' }
+        status: { $ref: '#/components/schemas/Status' }
+        totalCost: { $ref: '#/components/schemas/Money' }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+        completedAt: { type: string, format: date-time, nullable: true }
+    WorkOrderDetails:
+      allOf:
+        - { $ref: '#/components/schemas/WorkOrder' }
+        - type: object
+          required: [parts]
+          properties:
+            parts: { type: array, items: { $ref: '#/components/schemas/Line' } }
+    Dashboard:
+      type: object
+      required: [customers, vehicles, pendingOrders, inProgressOrders, completedOrders, revenue, lowStockParts, latestOrders]
+      properties:
+        customers: { $ref: '#/components/schemas/Count' }
+        vehicles: { $ref: '#/components/schemas/Count' }
+        pendingOrders: { $ref: '#/components/schemas/Count' }
+        inProgressOrders: { $ref: '#/components/schemas/Count' }
+        completedOrders: { $ref: '#/components/schemas/Count' }
+        revenue: { $ref: '#/components/schemas/Money' }
+        lowStockParts: { $ref: '#/components/schemas/Count' }
+        latestOrders: { type: array, items: { $ref: '#/components/schemas/WorkOrder' } }
+    CustomerPage:
+      type: object
+      required: [content, page]
+      properties:
+        content: { type: array, items: { $ref: '#/components/schemas/Customer' } }
+        page: { $ref: '#/components/schemas/PageMetadata' }
+    VehiclePage:
+      type: object
+      required: [content, page]
+      properties:
+        content: { type: array, items: { $ref: '#/components/schemas/Vehicle' } }
+        page: { $ref: '#/components/schemas/PageMetadata' }
+    PartPage:
+      type: object
+      required: [content, page]
+      properties:
+        content: { type: array, items: { $ref: '#/components/schemas/Part' } }
+        page: { $ref: '#/components/schemas/PageMetadata' }
+    WorkOrderPage:
+      type: object
+      required: [content, page]
+      properties:
+        content: { type: array, items: { $ref: '#/components/schemas/WorkOrder' } }
+        page: { $ref: '#/components/schemas/PageMetadata' }

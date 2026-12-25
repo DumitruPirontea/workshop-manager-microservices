@@ -32,6 +32,14 @@ Each data service runs Flyway against its own PostgreSQL 18 instance. To inspect
 
 **Upgrading from the shared database demo**. Stop the old stack with `docker compose down` before switching versions. The new volumes start with sample records. Compose does not import data from previous volumes. Preserve all three new volumes together when backing up the demo.
 
+## Explore the API
+
+Open [Swagger UI](http://localhost:8081/docs.html) or import the [OpenAPI contract](api-gateway/src/main/resources/static/openapi.yaml) into Bruno. For a local import set the server to `http://localhost:8081`. The gateway serves the documentation publicly and requires a Keycloak token for all business operations.
+
+Sign in to the demo and open the browser's Network panel. Reload the dashboard and select the request to `/api/dashboard`. Copy only the token after `Bearer` from the Authorization request header into **Authorize** in the local Swagger UI. Keep the token private. Try `GET /api/parts?lowStock=true` first. Writes change real demo data. Clear the authorization when done.
+
+The specification is maintained by hand. Update it when changing a public controller or gateway route.
+
 ## Identity
 
 Compose mounts `keycloak/auth.json` into the Angular image. The browser uses Keycloak's authorization code flow with PKCE (S256). The public client has no secret and password grants are disabled. The gateway and all four services each verify JWTs using the workshop realm's signing keys, issuer, workshop-api audience and workshop_roles claim. Customer requests no longer require a separate identity lookup. The standalone monolith keeps its own sign-in flow.

@@ -3,6 +3,33 @@ const checkInventory = require("./check-inventory.cjs");
 const assert = require("node:assert/strict");
 const { execFileSync } = require("node:child_process");
 
+async function checkDocs(browser, bearer) {
+  const docs = await browser.newPage();
+  docs.setDefaultTimeout(10000);
+  try {
+    await docs.goto("http://127.0.0.1:8081/docs.html");
+    await docs.locator(".opblock").first().waitFor();
+    assert.equal(await docs.locator(".opblock").count(), 24);
+    assert.equal(await docs.locator(".errors-wrapper").count(), 0);
+    await docs.locator(".auth-wrapper button.authorize").click();
+    const modal = docs.locator(".dialog-ux");
+    await modal.locator("input").fill(bearer.slice("Bearer ".length));
+    await modal.locator("button.authorize").click();
+    await modal.locator("button.btn-done").click();
+    const operation = docs.locator("#operations-dashboard-getDashboard");
+    await operation.locator(".opblock-summary-control").click();
+    await operation.locator(".try-out__btn").click();
+    const dashboard = docs.waitForResponse(
+      (r) => r.url() === "http://127.0.0.1:8081/api/dashboard",
+    );
+    await operation.locator("button.execute").click();
+    assert.equal((await dashboard).status(), 200);
+    console.log("Swagger UI and authenticated dashboard OK");
+  } finally {
+    await docs.close();
+  }
+}
+
 (async () => {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   try {
@@ -54,6 +81,7 @@ const { execFileSync } = require("node:child_process");
         click("Work orders"),
       ]);
       if (role === "Admin") {
+        await checkDocs(browser, bearer);
         await checkInventory(
           p.request,
           base,

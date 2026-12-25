@@ -18,6 +18,9 @@ class GatewaySecurity {
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
                         .requestMatchers("/actuator/health").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/docs.html", "/openapi.yaml",
+                                "/webjars/swagger-ui/*/swagger-ui.css",
+                                "/webjars/swagger-ui/*/swagger-ui-bundle.js").permitAll()
                         .requestMatchers("/api/auth/**").denyAll()
                         .requestMatchers("/api/**").hasAnyAuthority("SCOPE_ADMIN", "SCOPE_MECHANIC")
                         .anyRequest().denyAll())
